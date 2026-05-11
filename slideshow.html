@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Executive Assistant — Vision</title>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #07090f;
+    --surface: #0d1117;
+    --card: rgba(255,255,255,0.04);
+    --card-border: rgba(255,255,255,0.07);
+    --text: #e8ecf4;
+    --muted: #7b8ba3;
+    --indigo: #818cf8;
+    --purple: #a78bfa;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --orange: #f97316;
+    --rose: #fb7185;
+    --cyan: #22d3ee;
+    --pink: #f472b6;
+    --radius: 16px;
+  }
+
+  body {
+    font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    user-select: none;
+  }
+
+  #particles { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .particle {
+    position: absolute; width: 2px; height: 2px; border-radius: 50%;
+    background: rgba(129, 140, 248, 0.3);
+    animation: float linear infinite;
+  }
+  @keyframes float {
+    0%   { transform: translateY(0) scale(1); opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { transform: translateY(-100vh) scale(0.5); opacity: 0; }
+  }
+
+  .deck { position: relative; width: 100%; height: 100%; z-index: 1; }
+
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: 48px 60px 100px;
+    opacity: 0; transform: translateY(30px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.55s cubic-bezier(.4,0,.2,1), transform 0.55s cubic-bezier(.4,0,.2,1);
+  }
+  .slide.active { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+  .slide.exit   { opacity: 0; transform: translateY(-20px) scale(0.98); }
+
+  h1 { font-size: clamp(2.2rem, 5.5vw, 4rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+  h2 { font-size: clamp(1.6rem, 4vw, 2.8rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+  h3 { font-size: clamp(1rem, 1.8vw, 1.3rem); font-weight: 600; }
+  p, li { font-size: clamp(0.9rem, 1.4vw, 1.1rem); line-height: 1.7; color: var(--muted); }
+
+  .center { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px; max-width: 960px; }
+  .tag { display: inline-block; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; padding: 5px 14px; border-radius: 999px; }
+
+  .glow-green  { color: var(--green); text-shadow: 0 0 30px rgba(52,211,153,0.3); }
+  .glow-orange { color: var(--orange); text-shadow: 0 0 30px rgba(249,115,22,0.3); }
+  .glow-indigo { color: var(--indigo); text-shadow: 0 0 30px rgba(129,140,248,0.3); }
+  .glow-rose   { color: var(--rose); text-shadow: 0 0 30px rgba(251,113,133,0.3); }
+  .glow-cyan   { color: var(--cyan); text-shadow: 0 0 30px rgba(34,211,238,0.3); }
+  .glow-purple { color: var(--purple); text-shadow: 0 0 30px rgba(167,139,250,0.3); }
+  .glow-amber  { color: var(--amber); text-shadow: 0 0 30px rgba(251,191,36,0.3); }
+
+  .mic-hero { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+  .mic-hero svg { width: 64px; height: 64px; position: relative; z-index: 2; }
+  .mic-ring {
+    position: absolute; inset: -16px; border-radius: 50%;
+    border: 2px solid var(--green);
+    animation: ring-pulse 2s ease-out infinite;
+  }
+  .mic-ring:nth-child(2) { animation-delay: 0.6s; }
+  .mic-ring:nth-child(3) { animation-delay: 1.2s; }
+  @keyframes ring-pulse {
+    0%   { transform: scale(0.8); opacity: 0.6; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
+  .mic-glow {
+    position: absolute; inset: -30px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(52,211,153,0.15) 0%, transparent 70%);
+  }
+
+  .bubbles { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 800px; }
+  .bubble {
+    background: rgba(52,211,153,0.08);
+    border: 1px solid rgba(52,211,153,0.15);
+    border-radius: 20px; padding: 8px 18px;
+    font-size: 0.92rem; color: var(--text);
+    display: flex; align-items: center; gap: 8px; white-space: nowrap;
+  }
+  .bubble svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+  .phone {
+    width: 280px; background: var(--surface);
+    border: 1px solid var(--card-border); border-radius: 28px;
+    padding: 16px; position: relative;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 40px rgba(52,211,153,0.08);
+  }
+  .phone-notch { width: 100px; height: 24px; background: var(--bg); border-radius: 0 0 14px 14px; margin: -16px auto 16px; }
+  .phone-wave { height: 40px; margin-bottom: 16px; display: flex; align-items: center; justify-content: center; gap: 3px; }
+  .wave-bar { width: 3px; border-radius: 2px; background: var(--green); animation: wave 1.2s ease-in-out infinite; }
+  .wave-bar:nth-child(1) { height: 12px; animation-delay: 0s; }
+  .wave-bar:nth-child(2) { height: 24px; animation-delay: 0.1s; }
+  .wave-bar:nth-child(3) { height: 36px; animation-delay: 0.2s; }
+  .wave-bar:nth-child(4) { height: 20px; animation-delay: 0.3s; }
+  .wave-bar:nth-child(5) { height: 30px; animation-delay: 0.4s; }
+  .wave-bar:nth-child(6) { height: 16px; animation-delay: 0.5s; }
+  .wave-bar:nth-child(7) { height: 28px; animation-delay: 0.6s; }
+  .wave-bar:nth-child(8) { height: 22px; animation-delay: 0.15s; }
+  .wave-bar:nth-child(9) { height: 34px; animation-delay: 0.35s; }
+  .wave-bar:nth-child(10){ height: 18px; animation-delay: 0.55s; }
+  @keyframes wave { 0%, 100% { transform: scaleY(0.4); opacity: 0.5; } 50% { transform: scaleY(1); opacity: 1; } }
+  .phone-transcript { font-size: 0.85rem; line-height: 1.6; color: var(--text); padding: 8px; min-height: 120px; }
+  .phone-transcript span { display: inline; }
+  .typing-cursor {
+    display: inline-block; width: 2px; height: 1em;
+    background: var(--green); margin-left: 2px;
+    animation: blink 0.8s step-end infinite; vertical-align: text-bottom;
+  }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+  .cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; width: 100%; max-width: 900px; }
+  .cat-col { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 0; overflow: hidden; }
+  .cat-header { padding: 14px 18px; font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--card-border); }
+  .cat-header svg { width: 20px; height: 20px; }
+  .cat-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .cat-col.bitcoin .cat-header { background: rgba(249,115,22,0.1); color: var(--orange); border-top: 3px solid var(--orange); }
+  .cat-col.family  .cat-header { background: rgba(244,114,182,0.1); color: var(--pink);   border-top: 3px solid var(--pink); }
+  .cat-col.work    .cat-header { background: rgba(129,140,248,0.1); color: var(--indigo);  border-top: 3px solid var(--indigo); }
+
+  .task-card {
+    background: rgba(255,255,255,0.03); border: 1px solid var(--card-border);
+    border-radius: 12px; padding: 14px 16px; transition: transform 0.3s, box-shadow 0.3s;
+  }
+  .task-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+  .task-card .task-name { font-weight: 600; font-size: 0.9rem; color: var(--text); margin-bottom: 6px; }
+  .task-card .task-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .task-card .task-meta .dur {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 0.75rem; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+    background: rgba(34,211,238,0.12); color: var(--cyan);
+  }
+  .task-card .task-meta .dur svg { width: 12px; height: 12px; }
+  .task-card .task-meta .pri { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 10px; border-radius: 999px; }
+  .pri-high   { background: rgba(251,113,133,0.15); color: var(--rose); }
+  .pri-medium { background: rgba(251,191,36,0.15); color: var(--amber); }
+  .pri-low    { background: rgba(52,211,153,0.15); color: var(--green); }
+
+  .dur-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; width: 100%; max-width: 900px; }
+  .dur-card { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 20px; text-align: center; transition: transform 0.3s; }
+  .dur-card:hover { transform: translateY(-3px); }
+  .dur-card .dur-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 1.5rem; font-weight: 800; color: var(--cyan); margin: 12px 0 8px; }
+  .dur-card .dur-badge svg { width: 24px; height: 24px; }
+  .dur-card .task-label { font-weight: 600; font-size: 0.95rem; color: var(--text); }
+  .dur-card .dur-reason { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+
+  .steps-card {
+    background: var(--card); border: 1px solid rgba(129,140,248,0.2);
+    border-radius: var(--radius); width: 100%; max-width: 520px; overflow: hidden;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.3), 0 0 60px rgba(129,140,248,0.06);
+  }
+  .steps-card-header {
+    padding: 20px 24px; background: rgba(129,140,248,0.06);
+    border-bottom: 1px solid var(--card-border);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .steps-card-header .sc-icon { width: 40px; height: 40px; border-radius: 10px; background: rgba(129,140,248,0.15); display: flex; align-items: center; justify-content: center; }
+  .steps-card-header .sc-icon svg { width: 20px; height: 20px; }
+  .steps-card-header .sc-info { flex: 1; }
+  .steps-card-header .sc-title { font-weight: 700; font-size: 1rem; color: var(--text); }
+  .steps-card-header .sc-dur { font-size: 0.8rem; color: var(--cyan); font-weight: 600; }
+  .steps-list { padding: 16px 24px; }
+  .step-item { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .step-item:last-child { border-bottom: none; }
+  .step-num { width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; background: rgba(129,140,248,0.15); color: var(--indigo); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; }
+  .step-text { font-size: 0.9rem; color: var(--text); line-height: 1.5; padding-top: 2px; }
+
+  .notes-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 800px; }
+  .note-card { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); overflow: hidden; }
+  .note-card-head { padding: 16px 20px; border-bottom: 1px solid var(--card-border); display: flex; align-items: center; gap: 10px; }
+  .note-card-head .nc-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .note-card-head .nc-title { font-weight: 700; font-size: 0.95rem; color: var(--text); }
+  .note-card-body { padding: 16px 20px; }
+  .note-card-body p { font-size: 0.85rem; margin-bottom: 8px; }
+  .note-link { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; color: var(--indigo); font-weight: 600; }
+  .note-link svg { width: 12px; height: 12px; }
+  .note-tag { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-right: 4px; background: rgba(129,140,248,0.12); color: var(--indigo); }
+
+  .dash { width: 100%; max-width: 960px; background: var(--surface); border: 1px solid var(--card-border); border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+  .dash-bar { height: 36px; background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--card-border); display: flex; align-items: center; padding: 0 14px; gap: 7px; }
+  .dash-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dash-body { padding: 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .dash-col { display: flex; flex-direction: column; gap: 8px; }
+  .dash-col-head { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; padding: 6px 10px; border-radius: 8px; }
+  .dash-task { background: rgba(255,255,255,0.03); border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 12px; }
+  .dash-task .dt-name { font-size: 0.78rem; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .dash-task .dt-row { display: flex; align-items: center; gap: 6px; }
+  .dash-task .dt-dur { font-size: 0.65rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(34,211,238,0.12); color: var(--cyan); }
+  .dash-task .dt-steps { font-size: 0.65rem; color: var(--muted); }
+  .dash-task .dt-notes { font-size: 0.65rem; color: var(--purple); display: flex; align-items: center; gap: 3px; }
+  .dash-task .dt-notes svg { width: 10px; height: 10px; }
+
+  .pipeline { display: flex; align-items: center; gap: 0; width: 100%; max-width: 920px; justify-content: center; flex-wrap: wrap; }
+  .pipe-node { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 20px; min-width: 130px; }
+  .pipe-icon { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
+  .pipe-icon svg { width: 28px; height: 28px; }
+  .pipe-label { font-weight: 700; font-size: 0.85rem; color: var(--text); }
+  .pipe-sub { font-size: 0.75rem; color: var(--muted); }
+  .pipe-arrow { color: var(--muted); font-size: 1.4rem; margin: 0 4px; }
+
+  .vs-grid { display: grid; grid-template-columns: 1fr 50px 1fr; gap: 16px; align-items: start; width: 100%; max-width: 820px; }
+  .vs-card { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 24px; }
+  .vs-card h3 { text-align: center; margin-bottom: 16px; }
+  .vs-card ul { padding-left: 18px; }
+  .vs-card li { margin-bottom: 8px; font-size: 0.92rem; }
+  .vs-mid { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--muted); font-size: 1.6rem; font-weight: 300; }
+
+  .progress-bar { position: fixed; top: 0; left: 0; height: 3px; background: linear-gradient(90deg, var(--green), var(--cyan), var(--indigo)); transition: width 0.45s ease; z-index: 100; }
+
+  .step-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; padding: 5px 14px; border-radius: 999px; }
+
+  .nav {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 14px; z-index: 50;
+    background: rgba(13,17,23,0.8); backdrop-filter: blur(12px);
+    border: 1px solid var(--card-border); border-radius: 999px; padding: 8px 20px;
+  }
+  .nav button {
+    background: none; border: none; color: var(--text);
+    width: 36px; height: 36px; border-radius: 50%; font-size: 1rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: background 0.2s;
+  }
+  .nav button:hover { background: rgba(255,255,255,0.08); }
+  .nav button:disabled { opacity: 0.25; cursor: default; }
+  .nav button:disabled:hover { background: none; }
+  .nav .counter { font-size: 0.8rem; color: var(--muted); min-width: 56px; text-align: center; font-weight: 600; }
+
+  .dots { position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%); display: flex; gap: 7px; z-index: 50; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.12); transition: background 0.3s, transform 0.3s, width 0.3s; cursor: pointer; }
+  .dot.active { background: var(--green); transform: scale(1.3); width: 20px; border-radius: 4px; }
+
+  .slide.active .stagger > * { animation: fadeUp 0.5s ease both; }
+  .slide.active .stagger > *:nth-child(1)  { animation-delay: 0.04s; }
+  .slide.active .stagger > *:nth-child(2)  { animation-delay: 0.10s; }
+  .slide.active .stagger > *:nth-child(3)  { animation-delay: 0.16s; }
+  .slide.active .stagger > *:nth-child(4)  { animation-delay: 0.22s; }
+  .slide.active .stagger > *:nth-child(5)  { animation-delay: 0.28s; }
+  .slide.active .stagger > *:nth-child(6)  { animation-delay: 0.34s; }
+  .slide.active .stagger > *:nth-child(7)  { animation-delay: 0.40s; }
+  .slide.active .stagger > *:nth-child(8)  { animation-delay: 0.46s; }
+  .slide.active .stagger > *:nth-child(9)  { animation-delay: 0.52s; }
+  .slide.active .stagger > *:nth-child(10) { animation-delay: 0.58s; }
+  .slide.active .stagger > *:nth-child(11) { animation-delay: 0.64s; }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  .slide.active .fly-in .task-card { animation: flyIn 0.6s cubic-bezier(.4,0,.2,1) both; }
+  .slide.active .fly-in .task-card:nth-child(1) { animation-delay: 0.3s; }
+  .slide.active .fly-in .task-card:nth-child(2) { animation-delay: 0.45s; }
+  @keyframes flyIn { from { opacity: 0; transform: translateY(30px) scale(0.92); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+  @media (max-width: 768px) {
+    .slide { padding: 32px 20px 100px; }
+    .cat-grid, .dur-grid, .dash-body { grid-template-columns: 1fr; }
+    .notes-layout { grid-template-columns: 1fr; }
+    .vs-grid { grid-template-columns: 1fr; }
+    .vs-mid { display: none; }
+    .pipeline { flex-direction: column; }
+    .pipe-arrow { transform: rotate(90deg); }
+  }
+</style>
+</head>
+<body>
+
+<div id="particles"></div>
+<div class="progress-bar" id="progressBar"></div>
+
+<div class="deck" id="deck">
+
+  <!-- SLIDE 1 — Title -->
+  <div class="slide active" data-slide="0">
+    <div class="center stagger">
+      <div class="mic-hero">
+        <div class="mic-glow"></div>
+        <div class="mic-ring"></div>
+        <div class="mic-ring"></div>
+        <div class="mic-ring"></div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+        </svg>
+      </div>
+      <h1>Just Talk.<br><span class="glow-green">Your AI Handles the Rest.</span></h1>
+      <p style="max-width:520px; font-size: clamp(1rem,1.5vw,1.15rem);">
+        Speak your thoughts into HeyPocket. AI automatically organizes, categorizes,
+        estimates time, builds action steps, and keeps your notes — all hands-free.
+      </p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+        <span class="tag" style="background:rgba(249,115,22,0.15);color:var(--orange);">Bitcoin</span>
+        <span class="tag" style="background:rgba(244,114,182,0.15);color:var(--pink);">Family</span>
+        <span class="tag" style="background:rgba(129,140,248,0.15);color:var(--indigo);">Work</span>
+        <span class="tag" style="background:rgba(34,211,238,0.15);color:var(--cyan);">Auto-Organized</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 2 — You Just Talk -->
+  <div class="slide" data-slide="1">
+    <div class="center stagger">
+      <span class="step-tag" style="background:rgba(52,211,153,0.12);color:var(--green);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+        Step 1
+      </span>
+      <h2>All You Do Is <span class="glow-green">Talk</span></h2>
+      <p style="max-width:500px;">Open HeyPocket and speak naturally. Brain dump everything — tasks, ideas, reminders. No typing. No organizing. Just talk.</p>
+      <div class="mic-hero" style="margin: 8px 0;">
+        <div class="mic-glow"></div>
+        <div class="mic-ring"></div>
+        <div class="mic-ring"></div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:52px;height:52px;">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+        </svg>
+      </div>
+      <div class="bubbles">
+        <div class="bubble"><svg viewBox="0 0 24 24" fill="var(--green)" stroke="none"><circle cx="12" cy="12" r="5"/></svg>"Check my Bitcoin wallet tonight"</div>
+        <div class="bubble"><svg viewBox="0 0 24 24" fill="var(--green)" stroke="none"><circle cx="12" cy="12" r="5"/></svg>"Call mom about Sunday dinner"</div>
+        <div class="bubble"><svg viewBox="0 0 24 24" fill="var(--green)" stroke="none"><circle cx="12" cy="12" r="5"/></svg>"Finish the AI deep dive doc, probably 2 hours"</div>
+        <div class="bubble"><svg viewBox="0 0 24 24" fill="var(--green)" stroke="none"><circle cx="12" cy="12" r="5"/></svg>"Research Lightning Network updates"</div>
+        <div class="bubble"><svg viewBox="0 0 24 24" fill="var(--green)" stroke="none"><circle cx="12" cy="12" r="5"/></svg>"Pick up kids at 3pm"</div>
+        <div class="bubble"><svg viewBox="0 0 24 24" fill="var(--green)" stroke="none"><circle cx="12" cy="12" r="5"/></svg>"Send the proposal to client by Friday"</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 3 — HeyPocket Captures -->
+  <div class="slide" data-slide="2">
+    <div class="center stagger">
+      <span class="step-tag" style="background:rgba(52,211,153,0.12);color:var(--green);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+        Step 2
+      </span>
+      <h2>HeyPocket <span class="glow-green">Captures Everything</span></h2>
+      <p style="max-width:480px;">Your voice is transcribed instantly. Every thought, every task — captured with zero effort.</p>
+      <div style="display:flex; gap:40px; align-items:center; flex-wrap:wrap; justify-content:center;">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="phone-wave">
+            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+          </div>
+          <div class="phone-transcript" id="transcript">
+            <span id="typeTarget"></span><span class="typing-cursor"></span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;max-width:300px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="width:40px;height:40px;border-radius:10px;background:rgba(52,211,153,0.12);display:flex;align-items:center;justify-content:center;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div><div style="font-weight:600;font-size:0.9rem;color:var(--text);">Instant Transcription</div><div style="font-size:0.8rem;color:var(--muted);">Voice to text in real-time</div></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="width:40px;height:40px;border-radius:10px;background:rgba(52,211,153,0.12);display:flex;align-items:center;justify-content:center;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div><div style="font-weight:600;font-size:0.9rem;color:var(--text);">Zero Friction</div><div style="font-size:0.8rem;color:var(--muted);">No typing, no app switching</div></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="width:40px;height:40px;border-radius:10px;background:rgba(52,211,153,0.12);display:flex;align-items:center;justify-content:center;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div><div style="font-weight:600;font-size:0.9rem;color:var(--text);">Auto-Sent to AI</div><div style="font-size:0.8rem;color:var(--muted);">Transcript flows to n8n instantly</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 4 — AI Auto-Categorizes -->
+  <div class="slide" data-slide="3">
+    <div class="center stagger">
+      <span class="step-tag" style="background:rgba(167,139,250,0.12);color:var(--purple);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        Step 3
+      </span>
+      <h2>AI <span class="glow-purple">Auto-Categorizes</span> Everything</h2>
+      <p style="max-width:520px;">Your raw voice dump gets analyzed by AI and automatically sorted into your life categories. No manual tagging needed.</p>
+      <div class="cat-grid">
+        <div class="cat-col bitcoin">
+          <div class="cat-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11.767 19.089c4.924.868 6.14-6.025 1.216-6.894m-1.216 6.894L5.86 18.047m5.908 1.042-.347 1.97m1.563-8.864c4.924.869 6.14-6.025 1.215-6.893m-1.215 6.893-3.94-.694m5.155-6.2L8.29 4.26m5.908 1.042.348-1.97M7.48 20.364l3.126-17.727"/></svg>
+            Bitcoin
+          </div>
+          <div class="cat-body fly-in">
+            <div class="task-card">
+              <div class="task-name">Check BTC wallet balance</div>
+              <div class="task-meta">
+                <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>15m</span>
+                <span class="pri pri-low">Low</span>
+              </div>
+            </div>
+            <div class="task-card">
+              <div class="task-name">Research Lightning Network updates</div>
+              <div class="task-meta">
+                <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>45m</span>
+                <span class="pri pri-medium">Medium</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="cat-col family">
+          <div class="cat-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            Family
+          </div>
+          <div class="cat-body fly-in">
+            <div class="task-card">
+              <div class="task-name">Call mom about Sunday dinner</div>
+              <div class="task-meta">
+                <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>10m</span>
+                <span class="pri pri-high">High</span>
+              </div>
+            </div>
+            <div class="task-card">
+              <div class="task-name">Pick up kids at 3pm</div>
+              <div class="task-meta">
+                <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>30m</span>
+                <span class="pri pri-high">High</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="cat-col work">
+          <div class="cat-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+            Work
+          </div>
+          <div class="cat-body fly-in">
+            <div class="task-card">
+              <div class="task-name">Finish AI deep dive doc</div>
+              <div class="task-meta">
+                <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>2h</span>
+                <span class="pri pri-high">High</span>
+              </div>
+            </div>
+            <div class="task-card">
+              <div class="task-name">Send proposal to client</div>
+              <div class="task-meta">
+                <span class="dur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>1h</span>
+                <span class="pri pri-medium">Medium</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 5 — AI Estimates Duration -->
+  <div class="slide" data-slide="4">
+    <div class="center stagger">
+      <span class="step-tag" style="background:rgba(34,211,238,0.12);color:var(--cyan);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Step 4
+      </span>
+      <h2>AI <span class="glow-cyan">Estimates Duration</span></h2>
+      <p style="max-width:520px;">Every task gets an intelligent time estimate. AI analyzes complexity, task type, and your patterns to predict how long things actually take.</p>
+      <div class="dur-grid">
+        <div class="dur-card"><div class="task-label" style="color:var(--orange);">Check BTC wallet</div><div class="dur-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>15m</div><div class="dur-reason">Quick check — low complexity</div></div>
+        <div class="dur-card"><div class="task-label" style="color:var(--pink);">Call mom re: dinner</div><div class="dur-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>10m</div><div class="dur-reason">Simple phone call</div></div>
+        <div class="dur-card"><div class="task-label" style="color:var(--indigo);">Finish AI deep dive doc</div><div class="dur-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>2h</div><div class="dur-reason">Deep work — high complexity</div></div>
+        <div class="dur-card"><div class="task-label" style="color:var(--orange);">Research Lightning Network</div><div class="dur-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>45m</div><div class="dur-reason">Research — medium complexity</div></div>
+        <div class="dur-card"><div class="task-label" style="color:var(--pink);">Pick up kids</div><div class="dur-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>30m</div><div class="dur-reason">Drive + wait — routine</div></div>
+        <div class="dur-card"><div class="task-label" style="color:var(--indigo);">Send proposal to client</div><div class="dur-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>1h</div><div class="dur-reason">Writing + review — moderate</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6 — AI Action Steps -->
+  <div class="slide" data-slide="5">
+    <div class="center stagger">
+      <span class="step-tag" style="background:rgba(129,140,248,0.12);color:var(--indigo);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        Step 5
+      </span>
+      <h2>AI Builds <span class="glow-indigo">Action Steps</span></h2>
+      <p style="max-width:500px;">Every task gets a step-by-step action plan generated by AI. No more staring at a vague task wondering where to start.</p>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;justify-content:center;align-items:flex-start;">
+        <div class="steps-card">
+          <div class="steps-card-header">
+            <div class="sc-icon" style="background:rgba(129,140,248,0.15);"><svg viewBox="0 0 24 24" fill="none" stroke="var(--indigo)" stroke-width="2" stroke-linecap="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></div>
+            <div class="sc-info"><div class="sc-title">Finish AI Deep Dive Doc</div><div class="sc-dur">Estimated: 2 hours  ·  High Priority</div></div>
+          </div>
+          <div class="steps-list">
+            <div class="step-item"><div class="step-num">1</div><div class="step-text">Review current draft and identify gaps in the research section</div></div>
+            <div class="step-item"><div class="step-num">2</div><div class="step-text">Add n8n vs Zapier comparison data from saved notes</div></div>
+            <div class="step-item"><div class="step-num">3</div><div class="step-text">Write the automation architecture diagram section</div></div>
+            <div class="step-item"><div class="step-num">4</div><div class="step-text">Proofread, format headings, and add table of contents</div></div>
+            <div class="step-item"><div class="step-num">5</div><div class="step-text">Export as PDF and share with team</div></div>
+          </div>
+        </div>
+        <div class="steps-card" style="max-width:340px;">
+          <div class="steps-card-header">
+            <div class="sc-icon" style="background:rgba(249,115,22,0.15);"><svg viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round"><path d="M11.767 19.089c4.924.868 6.14-6.025 1.216-6.894m-1.216 6.894L5.86 18.047m5.908 1.042-.347 1.97m1.563-8.864c4.924.869 6.14-6.025 1.215-6.893m-1.215 6.893-3.94-.694m5.155-6.2L8.29 4.26m5.908 1.042.348-1.97M7.48 20.364l3.126-17.727"/></svg></div>
+            <div class="sc-info"><div class="sc-title">Research Lightning Network</div><div class="sc-dur">Estimated: 45 min  ·  Medium</div></div>
+          </div>
+          <div class="steps-list">
+            <div class="step-item"><div class="step-num">1</div><div class="step-text">Check latest Lightning Labs blog posts</div></div>
+            <div class="step-item"><div class="step-num">2</div><div class="step-text">Review channel capacity trends on mempool.space</div></div>
+            <div class="step-item"><div class="step-num">3</div><div class="step-text">Summarize key findings in notes</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 7 — Notes -->
+  <div class="slide" data-slide="6">
+    <div class="center stagger">
+      <span class="step-tag" style="background:rgba(167,139,250,0.12);color:var(--purple);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Step 6
+      </span>
+      <h2>Rich <span class="glow-purple">Notes</span> on Every Task</h2>
+      <p style="max-width:500px;">Each task has its own notes section for context, links, references, and ideas. Everything you need, attached right where you need it.</p>
+      <div class="notes-layout">
+        <div class="note-card">
+          <div class="note-card-head"><div class="nc-dot" style="background:var(--indigo);"></div><div class="nc-title">Finish AI Deep Dive Doc</div></div>
+          <div class="note-card-body">
+            <p style="color:var(--text);">Key focus areas for the doc:</p>
+            <p>- Compare n8n self-hosted vs cloud pricing<br>- Include the HeyPocket API webhook setup<br>- Reference the NotebookLM context window research</p>
+            <div style="margin-top:10px;"><span class="note-tag">research</span><span class="note-tag">ai-project</span><span class="note-tag">draft</span></div>
+            <div style="margin-top:10px;"><span class="note-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>n8n-vs-zapier-notes.pdf</span></div>
+          </div>
+        </div>
+        <div class="note-card">
+          <div class="note-card-head"><div class="nc-dot" style="background:var(--orange);"></div><div class="nc-title">Research Lightning Network</div></div>
+          <div class="note-card-body">
+            <p style="color:var(--text);">What to look for:</p>
+            <p>- Taproot Assets progress on mainnet<br>- New wallet support for LN addresses<br>- Fee market changes since last check</p>
+            <div style="margin-top:10px;"><span class="note-tag" style="background:rgba(249,115,22,0.12);color:var(--orange);">bitcoin</span><span class="note-tag" style="background:rgba(249,115,22,0.12);color:var(--orange);">research</span></div>
+            <div style="margin-top:10px;"><span class="note-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>lightning.engineering/blog</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 8 — Full Dashboard -->
+  <div class="slide" data-slide="7">
+    <div class="center stagger">
+      <span class="step-tag" style="background:rgba(129,140,248,0.12);color:var(--indigo);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+        The Full Picture
+      </span>
+      <h2>Your <span class="glow-indigo">Smart Dashboard</span></h2>
+      <p style="max-width:480px;">Everything in one view — categories, tasks, durations, steps, and notes. Organized automatically by AI.</p>
+      <div class="dash">
+        <div class="dash-bar">
+          <div class="dash-dot" style="background:#ff5f57;"></div>
+          <div class="dash-dot" style="background:#febc2e;"></div>
+          <div class="dash-dot" style="background:#28c840;"></div>
+          <span style="flex:1;text-align:center;font-size:0.72rem;color:var(--muted);font-weight:600;">AI Task Dashboard</span>
+        </div>
+        <div class="dash-body">
+          <div class="dash-col">
+            <div class="dash-col-head" style="background:rgba(249,115,22,0.1);color:var(--orange);">Bitcoin</div>
+            <div class="dash-task"><div class="dt-name">Check BTC wallet balance</div><div class="dt-row"><span class="dt-dur">15m</span><span class="dt-steps">3 steps</span><span class="dt-notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>2 notes</span></div></div>
+            <div class="dash-task"><div class="dt-name">Research Lightning Network</div><div class="dt-row"><span class="dt-dur">45m</span><span class="dt-steps">3 steps</span><span class="dt-notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>1 note</span></div></div>
+          </div>
+          <div class="dash-col">
+            <div class="dash-col-head" style="background:rgba(244,114,182,0.1);color:var(--pink);">Family</div>
+            <div class="dash-task"><div class="dt-name">Call mom about Sunday dinner</div><div class="dt-row"><span class="dt-dur">10m</span><span class="dt-steps">2 steps</span><span class="dt-notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>1 note</span></div></div>
+            <div class="dash-task"><div class="dt-name">Pick up kids at 3pm</div><div class="dt-row"><span class="dt-dur">30m</span><span class="dt-steps">2 steps</span><span class="dt-notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>1 note</span></div></div>
+          </div>
+          <div class="dash-col">
+            <div class="dash-col-head" style="background:rgba(129,140,248,0.1);color:var(--indigo);">Work</div>
+            <div class="dash-task"><div class="dt-name">Finish AI deep dive doc</div><div class="dt-row"><span class="dt-dur">2h</span><span class="dt-steps">5 steps</span><span class="dt-notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>3 notes</span></div></div>
+            <div class="dash-task"><div class="dt-name">Send proposal to client</div><div class="dt-row"><span class="dt-dur">1h</span><span class="dt-steps">4 steps</span><span class="dt-notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>2 notes</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 9 — How It Connects -->
+  <div class="slide" data-slide="8">
+    <div class="center stagger">
+      <span class="step-tag" style="background:rgba(34,211,238,0.12);color:var(--cyan);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Under the Hood
+      </span>
+      <h2>How It All <span class="glow-cyan">Connects</span></h2>
+      <p style="max-width:520px;">Five tools working together as one seamless pipeline. You only interact with the first and last step.</p>
+      <div class="pipeline">
+        <div class="pipe-node">
+          <div class="pipe-icon" style="background:rgba(52,211,153,0.12);"><svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></div>
+          <div class="pipe-label" style="color:var(--green);">HeyPocket</div>
+          <div class="pipe-sub">Voice Capture</div>
+        </div>
+        <div class="pipe-arrow">&#8594;</div>
+        <div class="pipe-node">
+          <div class="pipe-icon" style="background:rgba(251,191,36,0.12);"><svg viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+          <div class="pipe-label" style="color:var(--amber);">n8n</div>
+          <div class="pipe-sub">Automation</div>
+        </div>
+        <div class="pipe-arrow">&#8594;</div>
+        <div class="pipe-node">
+          <div class="pipe-icon" style="background:rgba(167,139,250,0.12);"><svg viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="1.5" stroke-linecap="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></div>
+          <div class="pipe-label" style="color:var(--purple);">NotebookLM</div>
+          <div class="pipe-sub">Memory</div>
+        </div>
+        <div class="pipe-arrow">&#8594;</div>
+        <div class="pipe-node">
+          <div class="pipe-icon" style="background:rgba(34,211,238,0.12);"><svg viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="1.5" stroke-linecap="round"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 2v10l7-4"/></svg></div>
+          <div class="pipe-label" style="color:var(--cyan);">AI Engine</div>
+          <div class="pipe-sub">Intelligence</div>
+        </div>
+        <div class="pipe-arrow">&#8594;</div>
+        <div class="pipe-node">
+          <div class="pipe-icon" style="background:rgba(129,140,248,0.12);"><svg viewBox="0 0 24 24" fill="none" stroke="var(--indigo)" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg></div>
+          <div class="pipe-label" style="color:var(--indigo);">Dashboard</div>
+          <div class="pipe-sub">Your View</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;justify-content:center;margin-top:12px;">
+        <div style="text-align:center;max-width:200px;"><div style="font-weight:700;font-size:0.95rem;color:var(--green);">You touch this</div><div style="font-size:0.8rem;color:var(--muted);">Just speak into HeyPocket</div></div>
+        <div style="text-align:center;max-width:200px;"><div style="font-weight:700;font-size:0.95rem;color:var(--muted);">All automatic</div><div style="font-size:0.8rem;color:var(--muted);">n8n + NotebookLM + AI work behind the scenes</div></div>
+        <div style="text-align:center;max-width:200px;"><div style="font-weight:700;font-size:0.95rem;color:var(--indigo);">You see this</div><div style="font-size:0.8rem;color:var(--muted);">Organized tasks with time + steps + notes</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 10 — The Difference -->
+  <div class="slide" data-slide="9">
+    <div class="center stagger">
+      <span class="step-tag" style="background:rgba(52,211,153,0.12);color:var(--green);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        The Difference
+      </span>
+      <h2>Not a To-Do App.<br>An <span class="glow-green">AI Executive Assistant.</span></h2>
+      <div class="vs-grid" style="margin-top:8px;">
+        <div class="vs-card" style="border-color:rgba(251,113,133,0.2);">
+          <h3 class="glow-rose">Normal To-Do App</h3>
+          <ul>
+            <li>You type every task manually</li>
+            <li>You organize everything yourself</li>
+            <li>No time estimates</li>
+            <li>No action steps</li>
+            <li>Notes scattered elsewhere</li>
+            <li>Static lists that never change</li>
+            <li>You do all the thinking</li>
+          </ul>
+        </div>
+        <div class="vs-mid">vs</div>
+        <div class="vs-card" style="border-color:rgba(52,211,153,0.2);">
+          <h3 class="glow-green">Your AI System</h3>
+          <ul>
+            <li><strong style="color:var(--green);">Just talk</strong> — AI captures it</li>
+            <li><strong style="color:var(--green);">Auto-sorted</strong> into Bitcoin, Family, Work</li>
+            <li><strong style="color:var(--cyan);">AI estimates</strong> how long each task takes</li>
+            <li><strong style="color:var(--indigo);">AI generates</strong> step-by-step action plans</li>
+            <li><strong style="color:var(--purple);">Rich notes</strong> attached to every task</li>
+            <li><strong style="color:var(--amber);">Reprioritizes</strong> dynamically</li>
+            <li><strong style="color:var(--text);">AI does the thinking for you</strong></li>
+          </ul>
+        </div>
+      </div>
+      <div style="margin-top:16px;padding:20px 28px;background:rgba(52,211,153,0.06);border:1px solid rgba(52,211,153,0.15);border-radius:14px;max-width:600px;text-align:center;">
+        <p style="font-size:1.1rem;color:var(--text);font-weight:700;margin-bottom:6px;">The entire workflow starts with one thing:</p>
+        <p style="font-size:1.4rem;font-weight:800;color:var(--green);text-shadow:0 0 30px rgba(52,211,153,0.3);">You just talk.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="dots" id="dots"></div>
+<div class="nav">
+  <button id="prevBtn" aria-label="Previous">&#8592;</button>
+  <span class="counter" id="counter">1 / 10</span>
+  <button id="nextBtn" aria-label="Next">&#8594;</button>
+</div>
+
+<script>
+(function () {
+  const pc = document.getElementById('particles');
+  for (let i = 0; i < 40; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.top = (80 + Math.random() * 40) + '%';
+    p.style.animationDuration = (8 + Math.random() * 14) + 's';
+    p.style.animationDelay = Math.random() * 10 + 's';
+    p.style.width = p.style.height = (1 + Math.random() * 2) + 'px';
+    p.style.background = ['rgba(129,140,248,0.25)','rgba(52,211,153,0.25)','rgba(167,139,250,0.2)','rgba(34,211,238,0.2)'][Math.floor(Math.random()*4)];
+    pc.appendChild(p);
+  }
+
+  const slides = document.querySelectorAll('.slide');
+  const total  = slides.length;
+  let current  = 0;
+  let typingInterval = null;
+
+  const bar     = document.getElementById('progressBar');
+  const counter = document.getElementById('counter');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const dotsEl  = document.getElementById('dots');
+
+  for (let i = 0; i < total; i++) {
+    const d = document.createElement('span');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.addEventListener('click', () => goTo(i));
+    dotsEl.appendChild(d);
+  }
+  const dots = dotsEl.querySelectorAll('.dot');
+
+  const transcript = "Check my Bitcoin wallet tonight... also call mom about Sunday dinner... I need to finish that AI deep dive doc tomorrow, probably 2 hours... oh and research Lightning Network updates... pick up kids at 3... send the proposal to the client by Friday.";
+
+  function startTyping() {
+    const el = document.getElementById('typeTarget');
+    if (!el) return;
+    el.textContent = '';
+    let i = 0;
+    clearInterval(typingInterval);
+    typingInterval = setInterval(() => {
+      if (i < transcript.length) { el.textContent += transcript[i]; i++; }
+      else { clearInterval(typingInterval); }
+    }, 35);
+  }
+
+  function stopTyping() { clearInterval(typingInterval); }
+
+  function update() {
+    slides.forEach((s, i) => {
+      s.classList.remove('active', 'exit');
+      if (i === current) s.classList.add('active');
+      else if (i < current) s.classList.add('exit');
+    });
+    dots.forEach((d, i) => d.classList.toggle('active', i === current));
+    counter.textContent = (current + 1) + ' / ' + total;
+    bar.style.width = ((current + 1) / total * 100) + '%';
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === total - 1;
+    if (current === 2) startTyping(); else stopTyping();
+  }
+
+  function goTo(n) { if (n < 0 || n >= total || n === current) return; current = n; update(); }
+
+  prevBtn.addEventListener('click', () => goTo(current - 1));
+  nextBtn.addEventListener('click', () => goTo(current + 1));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goTo(current + 1); }
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); goTo(current - 1); }
+    if (e.key === 'Home')       { e.preventDefault(); goTo(0); }
+    if (e.key === 'End')        { e.preventDefault(); goTo(total - 1); }
+  });
+
+  let tx = 0;
+  document.addEventListener('touchstart', (e) => { tx = e.changedTouches[0].screenX; });
+  document.addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].screenX - tx;
+    if (dx < -50) goTo(current + 1);
+    if (dx >  50) goTo(current - 1);
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>
